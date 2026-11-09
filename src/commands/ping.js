@@ -19,7 +19,7 @@ export default {
     const { guild, member, client } = message;
     const isAdmin = member.permissions.has(PermissionFlagsBits.ManageGuild);
 
-    if (!args.length) return message.reply(await buildStatusMessage(client, guild));
+    if (!args.length) return message.reply(await buildStatusMessage(client));
 
     // Removes the current live status message, if there is one.
     const removeOld = async () => {

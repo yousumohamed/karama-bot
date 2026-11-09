@@ -126,8 +126,9 @@ with the **Manage Server** permission; earlier joins aren't known.
 | `?ping #channel` | Post a fresh status there every 30 minutes (the previous one is deleted) |
 | `?ping off` | Remove the live status |
 
-The graph shows the ping over the last hour (measured every 5 minutes), with average, lowest and highest.
-The label is 🟢 Excellent under 100 ms, 🟢 Good under 200, 🟡 Fair under 400, 🔴 Slow above that.
+The ping is shown large, with signal bars and a label; the card's colour follows it:
+🟢 Excellent under 100 ms, 🟢 Good under 200, 🟡 Fair under 300, 🟠 Slow under 400, 🔴 Very slow above that.
+After 15 minutes the bot also shows the average, lowest and highest ping of the last hour.
 
 ## Help
 
