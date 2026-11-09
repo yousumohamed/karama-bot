@@ -1,4 +1,4 @@
-import { EmbedBuilder } from 'discord.js';
+import { EmbedBuilder, Routes } from 'discord.js';
 import { getSection, setSection } from '../storage.js';
 
 export const UPDATE_MINUTES = 30;
@@ -36,13 +36,32 @@ function formatUptime(seconds) {
   return 'just started (hadda bilaabay)';
 }
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Discord only reports the gateway ping after the first heartbeat, up to ~45 s after
+ * the bot starts. Wait a little for it; if it still isn't there, time a request to
+ * Discord's API ourselves so the card never gets stuck on "Checking…".
+ */
+async function measurePing(client, waitMs = 10_000) {
+  for (const end = Date.now() + waitMs; client.ws.ping < 0 && Date.now() < end; ) await wait(1000);
+  if (client.ws.ping >= 0) return Math.round(client.ws.ping);
+  try {
+    const start = performance.now();
+    await client.rest.get(Routes.gateway());
+    return Math.round(performance.now() - start);
+  } catch {
+    return -1;
+  }
+}
+
 /**
  * Builds the status card. The ping is the headline: big number, quality label and
  * signal bars, with the embed colour following it (green / yellow / orange / red).
  * live = the 30-minute post (shows when the next one comes); otherwise a one-off ?ping reply.
  */
 export async function buildStatusMessage(client, { live = false } = {}) {
-  const ping = Math.round(client.ws.ping);
+  const ping = await measurePing(client);
   const users = client.guilds.cache.reduce((sum, g) => sum + g.memberCount, 0);
   const [, label, emoji, color, bars] = ping >= 0 ? level(ping) : [0, 'Checking…', '⚪', 0x99aab5, 0];
 
@@ -105,10 +124,11 @@ export function startStatusUpdater(client) {
     for (const guildId of client.guilds.cache.keys()) await updateStatusMessage(client, guildId);
   };
   setInterval(sample, SAMPLE_MINUTES * 60_000);
-  // First post once the gateway has measured a ping, then every UPDATE_MINUTES.
-  setTimeout(() => {
+  // First post once the gateway has measured a ping (up to ~1 minute after start), then every UPDATE_MINUTES.
+  setTimeout(async () => {
+    for (let i = 0; i < 60 && client.ws.ping < 0; i++) await wait(1000);
     sample();
-    tick();
-  }, 15_000);
-  setInterval(tick, UPDATE_MINUTES * 60_000);
+    await tick();
+    setInterval(tick, UPDATE_MINUTES * 60_000);
+  }, 5_000);
 }
