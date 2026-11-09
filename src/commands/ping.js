@@ -11,7 +11,7 @@ export default {
   title: '📶 Bot Status',
   usage: [
     ['ping', 'Show the bot status'],
-    ['ping #channel', `Post a live status there that updates every ${UPDATE_MINUTES} minutes`],
+    ['ping #channel', `Post a fresh status there every ${UPDATE_MINUTES} minutes`],
     ['ping off', 'Stop the live status'],
   ],
 
@@ -43,6 +43,6 @@ export default {
     await removeOld();
     setStatusSettings(guild.id, { channelId: channel.id, messageId: null });
     await updateStatusMessage(client, guild.id);
-    return message.reply(`✅ Live bot status posted in ${channel}. It updates every ${UPDATE_MINUTES} minutes.${channelWarning(channel)}`);
+    return message.reply(`✅ Bot status posted in ${channel}. A fresh one will be posted every ${UPDATE_MINUTES} minutes.${channelWarning(channel)}`);
   },
 };

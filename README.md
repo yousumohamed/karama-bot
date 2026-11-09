@@ -123,7 +123,7 @@ with the **Manage Server** permission; earlier joins aren't known.
 | Command | What it does |
 | --- | --- |
 | `?ping` | Show ping, uptime, servers, users, memory |
-| `?ping #channel` | Post a live status message there that updates every 10 minutes |
+| `?ping #channel` | Post a fresh status there every 30 minutes (the previous one is deleted) |
 | `?ping off` | Remove the live status |
 
 The coloured bar is the ping at each of the last 8 updates: 🟦 under 100 ms, 🟩 under 200, 🟨 under 400, 🟥 slower.

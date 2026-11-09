@@ -2,7 +2,7 @@ import { EmbedBuilder } from 'discord.js';
 import { BRAND_COLOR } from '../config.js';
 import { getSection, setSection } from '../storage.js';
 
-export const UPDATE_MINUTES = 10;
+export const UPDATE_MINUTES = 30;
 const HISTORY = 8;
 
 // Gateway ping at each update, oldest first — drawn as the coloured bar.
@@ -46,21 +46,19 @@ export function buildStatusEmbed(client, { live = false } = {}) {
     .setTimestamp();
 }
 
-/** Posts or edits the live status message in one server. */
+/** Posts a fresh status message in one server and deletes the previous one, so only the latest stays. */
 export async function updateStatusMessage(client, guildId) {
   const settings = getStatusSettings(guildId);
   if (!settings.channelId) return;
   const channel = await client.channels.fetch(settings.channelId).catch(() => null);
   if (!channel?.isTextBased()) return;
 
-  const payload = { embeds: [buildStatusEmbed(client, { live: true })] };
-  const existing = settings.messageId && (await channel.messages.fetch(settings.messageId).catch(() => null));
-  if (existing) {
-    await existing.edit(payload).catch((err) => console.warn(`[status] edit failed: ${err.message}`));
-    return;
-  }
-  const sent = await channel.send(payload).catch((err) => console.warn(`[status] send failed: ${err.message}`));
-  if (sent) setStatusSettings(guildId, { ...settings, messageId: sent.id });
+  const sent = await channel
+    .send({ embeds: [buildStatusEmbed(client, { live: true })] })
+    .catch((err) => console.warn(`[status] send failed: ${err.message}`));
+  if (!sent) return;
+  if (settings.messageId) await channel.messages.delete(settings.messageId).catch(() => {});
+  setStatusSettings(guildId, { ...settings, messageId: sent.id });
 }
 
 export function startStatusUpdater(client) {
