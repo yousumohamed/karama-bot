@@ -135,7 +135,7 @@ The coloured bar is the ping at each of the last 8 updates: ðŸŸ¦ under 100 ms, ð
 
 ## Taraq lobby (random order)
 
-Type `?taraq` to open a lobby (or `?taraq 8` to limit it to 8 players). You join it automatically as the host.
+Type `?taraq` or the short form `?trq` to open a lobby (or `?trq 8` to limit it to 8 players). You join it automatically as the host.
 
 | Button | Who | What it does |
 | --- | --- | --- |

@@ -2,6 +2,7 @@ import { MAX_PLAYERS, MIN_PLAYERS, createLobby } from '../taraq/lobby.js';
 
 export default {
   name: 'taraq',
+  aliases: ['trq'],
   title: '🎲 Taraq Lobby',
   usage: [
     ['taraq', 'Open a lobby — players click Join, then you press Start to shuffle them into a random order'],
