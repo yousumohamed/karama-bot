@@ -1,5 +1,5 @@
 import { PermissionFlagsBits } from 'discord.js';
-import { buildStatusEmbed, getStatusSettings, setStatusSettings, UPDATE_MINUTES, updateStatusMessage } from '../status/status.js';
+import { buildStatusMessage, getStatusSettings, setStatusSettings, UPDATE_MINUTES, updateStatusMessage } from '../status/status.js';
 import { channelWarning } from '../welcome/checks.js';
 import { resolveTextChannel } from './args.js';
 
@@ -19,7 +19,7 @@ export default {
     const { guild, member, client } = message;
     const isAdmin = member.permissions.has(PermissionFlagsBits.ManageGuild);
 
-    if (!args.length) return message.reply({ embeds: [buildStatusEmbed(client)] });
+    if (!args.length) return message.reply(await buildStatusMessage(client, guild));
 
     // Removes the current live status message, if there is one.
     const removeOld = async () => {
