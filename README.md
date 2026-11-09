@@ -132,3 +132,17 @@ The coloured bar is the ping at each of the last 8 updates: 🟦 under 100 ms, �
 
 `?help` lists every command; `?help <command>` shows one (e.g. `?help ticket`).
 # karama-bot
+
+## Taraq lobby (random order)
+
+Type `?taraq` to open a lobby (or `?taraq 8` to limit it to 8 players). You join it automatically as the host.
+
+| Button | Who | What it does |
+| --- | --- | --- |
+| ✅ Join | Anyone | Join the lobby |
+| 🚪 Leave | Players | Leave the lobby |
+| 🎲 Start | Host | Shuffles all players and posts the final order, 1st to last (needs at least 2 players) |
+| ✖️ Cancel | Host | Closes the lobby |
+
+Members with **Manage Messages** can also start or cancel any lobby. Lobbies close by themselves after
+60 minutes, and a bot restart ends any open lobby.

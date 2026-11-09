@@ -12,6 +12,7 @@ import {
 import { startStatusUpdater } from './status/status.js';
 import { connectStorage } from './storage.js';
 import { handleTicketInteraction } from './tickets/interactions.js';
+import { handleTaraqInteraction } from './taraq/lobby.js';
 import { removeTicket } from './tickets/settings.js';
 import { handleWelcomeInteraction } from './welcome/interactions.js';
 import { onMemberJoin } from './welcome/join.js';
@@ -29,6 +30,7 @@ if (!MONGODB_URI) {
 const interactionHandlers = {
   welcome: handleWelcomeInteraction,
   ticket: handleTicketInteraction,
+  taraq: handleTaraqInteraction,
 };
 
 const client = new Client({
