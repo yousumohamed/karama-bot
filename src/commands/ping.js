@@ -1,5 +1,5 @@
 import { PermissionFlagsBits } from 'discord.js';
-import { buildStatusMessage, getStatusSettings, setStatusSettings, UPDATE_MINUTES, updateStatusMessage } from '../status/status.js';
+import { buildStatusMessage, setStatusSettings, UPDATE_MINUTES, updateStatusMessage } from '../status/status.js';
 import { channelWarning } from '../welcome/checks.js';
 import { resolveTextChannel } from './args.js';
 
@@ -11,8 +11,8 @@ export default {
   title: '📶 Bot Status',
   usage: [
     ['ping', 'Show the bot status'],
-    ['ping #channel', `Post a fresh status there every ${UPDATE_MINUTES} minutes`],
-    ['ping off', 'Stop the live status'],
+    ['ping #channel', `Post a new status message there every ${UPDATE_MINUTES} minutes`],
+    ['ping off', 'Stop the automatic status posts'],
   ],
 
   async run(message, args) {
@@ -21,28 +21,18 @@ export default {
 
     if (!args.length) return message.reply(await buildStatusMessage(client));
 
-    // Removes the current live status message, if there is one.
-    const removeOld = async () => {
-      const { channelId, messageId } = getStatusSettings(guild.id);
-      if (!channelId || !messageId) return;
-      const old = await client.channels.fetch(channelId).catch(() => null);
-      await old?.messages.delete(messageId).catch(() => {});
-    };
-
     if (args[0].toLowerCase() === 'off') {
       if (!isAdmin) return message.reply(NO_ADMIN);
-      await removeOld();
-      setStatusSettings(guild.id, { channelId: null, messageId: null });
-      return message.reply('✅ Live status turned off.');
+      setStatusSettings(guild.id, { channelId: null });
+      return message.reply('✅ Automatic status posts turned off. Old posts are left in the channel.');
     }
 
     const channel = resolveTextChannel(message, args[0]);
     if (!channel) return message.reply('❌ I couldn’t find that channel. Example: `?ping #bot-status`');
     if (!isAdmin) return message.reply(NO_ADMIN);
 
-    await removeOld();
-    setStatusSettings(guild.id, { channelId: channel.id, messageId: null });
+    setStatusSettings(guild.id, { channelId: channel.id });
     await updateStatusMessage(client, guild.id);
-    return message.reply(`✅ Bot status posted in ${channel}. A fresh one will be posted every ${UPDATE_MINUTES} minutes.${channelWarning(channel)}`);
+    return message.reply(`✅ Bot status posted in ${channel}. A new one will be posted every ${UPDATE_MINUTES} minutes.${channelWarning(channel)}`);
   },
 };

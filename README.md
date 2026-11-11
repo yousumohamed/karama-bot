@@ -123,8 +123,8 @@ with the **Manage Server** permission; earlier joins aren't known.
 | Command | What it does |
 | --- | --- |
 | `?ping` | Show ping, uptime, servers, users, memory |
-| `?ping #channel` | Post a fresh status there every 30 minutes (the previous one is deleted) |
-| `?ping off` | Remove the live status |
+| `?ping #channel` | Post a new status message there every 30 minutes (old ones are kept) |
+| `?ping off` | Stop the automatic status posts |
 
 The ping is shown large, with signal bars and a label; the card's colour follows it:
 🟢 Excellent under 100 ms, 🟢 Good under 200, 🟡 Fair under 300, 🟠 Slow under 400, 🔴 Very slow above that.

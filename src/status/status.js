@@ -11,7 +11,7 @@ const MIN_SAMPLES = 3;
 // Gateway ping samples, oldest first.
 const pings = [];
 
-const DEFAULT_STATUS = { channelId: null, messageId: null };
+const DEFAULT_STATUS = { channelId: null };
 export const getStatusSettings = (guildId) => getSection(guildId, 'status', DEFAULT_STATUS);
 export const setStatusSettings = (guildId, settings) => setSection(guildId, 'status', settings);
 
@@ -88,7 +88,7 @@ export async function buildStatusMessage(client, { live = false } = {}) {
           `🌐 **Servers (Server-rada):** ${client.guilds.cache.size}`,
           `👥 **Users (Isticmaalayaasha):** ${users.toLocaleString('en-US')}`,
           live
-            ? `🔄 **Next Update (Cusboonaysiinta Xigta):** <t:${nextAt}:R>`
+            ? `🔄 **Next Update (Cusboonaysiinta Xigta):** <t:${nextAt}:t>`
             : `💾 **Memory (Xusuusta):** ${Math.round(process.memoryUsage().rss / 1024 / 1024)} MB`,
         ].join('\n'),
       ].join('\n\n'),
@@ -99,19 +99,16 @@ export async function buildStatusMessage(client, { live = false } = {}) {
   return { embeds: [embed] };
 }
 
-/** Posts a fresh status message in one server and deletes the previous one, so only the latest stays. */
+/** Posts a new status message in one server. Older posts are kept, so the channel is a history. */
 export async function updateStatusMessage(client, guildId) {
-  const settings = getStatusSettings(guildId);
-  if (!settings.channelId) return;
-  const channel = await client.channels.fetch(settings.channelId).catch(() => null);
+  const { channelId } = getStatusSettings(guildId);
+  if (!channelId) return;
+  const channel = await client.channels.fetch(channelId).catch(() => null);
   if (!channel?.isTextBased()) return;
 
-  const sent = await channel
+  await channel
     .send(await buildStatusMessage(client, { live: true }))
     .catch((err) => console.warn(`[status] send failed: ${err.message}`));
-  if (!sent) return;
-  if (settings.messageId) await channel.messages.delete(settings.messageId).catch(() => {});
-  setStatusSettings(guildId, { ...settings, messageId: sent.id });
 }
 
 export function startStatusUpdater(client) {
