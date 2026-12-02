@@ -10,7 +10,7 @@ export default {
   run(message, args) {
     const { client } = message;
     const wanted = args[0]?.toLowerCase().replace(PREFIX, '');
-    const list = wanted ? [client.commands.get(wanted)].filter(Boolean) : client.commandList;
+    const list = wanted ? [client.commands.get(wanted)].filter(Boolean) : client.commandList.filter((c) => !c.hidden);
     if (!list.length) return message.reply(`❓ No command called \`${wanted}\`. Type \`${PREFIX}help\` to see them all.`);
 
     const embed = new EmbedBuilder()

@@ -13,7 +13,9 @@ Discord bot for server essentials. Prefix: `?`
 5. Set up the free MongoDB database (below) and paste its connection string after `MONGODB_URI=`.
 6. Invite the bot: **OAuth2 → URL Generator** → scope `bot` → permissions
    `View Channels`, `Send Messages`, `Embed Links`, `Attach Files`, `Read Message History`, `Manage Roles`,
-   `Manage Channels`, `Manage Messages`, `Manage Server` (needed to see which invite a member used).
+   `Manage Channels`, `Manage Messages`, `Manage Server` (needed to see which invite a member used),
+   `Add Reactions` (Guess The Number), `Connect` (voice channel).
+   If the bot is already in your server, give its role **Add Reactions** and **Connect** instead of re-inviting.
 7. Install and run:
 
 ```bash
@@ -148,3 +150,52 @@ Type `?taraq` or the short form `?trq` to open a lobby (or `?trq 8` to limit it 
 
 Members with **Manage Messages** can also start or cancel any lobby. Lobbies close by themselves after
 60 minutes, and a bot restart ends any open lobby.
+
+## Voice channel (24/7)
+
+| Command | What it does |
+| --- | --- |
+| `?join` | Join the voice channel you're in |
+| `?join <channel>` | Join a voice channel by name, ID or #mention, e.g. `?join General` |
+| `?leave` | Leave the voice channel |
+
+Needs **Manage Server**. The bot sits muted and deafened in the channel and stays there until `?leave`.
+If it gets kicked, dragged to another channel, or loses connection, it comes back by itself,
+and it rejoins after restarts and deploys too. It needs the **Connect** permission in that channel.
+
+## Guess The Number
+
+Type `?gtn` (needs **Manage Server**) to open the setup panel. Pick a **Game Channel** from the menu,
+then press **▶️ Start Game**. The bot picks a secret number; members type guesses in that channel.
+
+Reactions on each guess: ❌ wrong, ⬆️ / ⬇️ higher / lower, 🔥 very close, ✅ correct,
+🚫 outside the range, 🔁 not your turn, ⏳ cooldown, 🔒 out of guesses.
+
+| Menu setting | What it does |
+| --- | --- |
+| 💬 Game Channel | Where the game is played |
+| 🔢 Number Range | Lowest and highest number (default 1 – 1000) |
+| 1️⃣ Set the Number | Pick the secret number yourself (starts a new round) |
+| ⬆️ Higher or Lower Hints | React ⬆️ / ⬇️ on wrong guesses |
+| 🔥 Hot / Cold Hint | React 🔥 when a guess is within 2% of the range |
+| 🗑️ Delete Non-Numbers | Delete chat in the game channel (commands and staff messages are kept) |
+| 🔁 Turn Guessing | Nobody can guess twice in a row (unless nobody else guesses for 10 seconds) |
+| 🔒 Limited Guesses | Guesses per member each round (if everyone runs out, press **New Number**) |
+| ⏳ Guess Cooldown | Seconds between a member's guesses |
+| ♻️ Auto New Round | Start a new round 5 seconds after a win |
+| ✍️ Win Message | Winner announcement — `{user} {username} {number} {guesses} {userguesses} {players} {time}` |
+| 📩 Win DM | Private message to the winner (empty = off) |
+| 👑 Winner Role | Role given to the winner, optionally only the latest winner keeps it |
+| 🧹 Reset Leaderboard | Clear all wins and guesses |
+
+Panel buttons: **Start / Stop Game**, **New Number**, **Show Number** (only you see it) and **Leaderboard**.
+
+| Command | What it does |
+| --- | --- |
+| `?gtn start [#channel]` / `?gtn stop` | Start or stop the game (stopping reveals the number) |
+| `?gtn lb` | Top 10 by wins |
+| `?gtn stats [@member]` | Wins, guesses, guesses per win and rank |
+| `?gtn info` | Current round: range, guesses so far, players, time, rules |
+
+The secret number survives restarts. Guess counts for the round in progress are kept in memory, so a restart
+mid-round resets those counts (wins already on the leaderboard are safe).

@@ -9,6 +9,8 @@ import {
   onMemberJoinInvite,
   onMemberLeaveInvite,
 } from './invites/tracker.js';
+import { handleGuess } from './gtn/game.js';
+import { handleGtnInteraction } from './gtn/interactions.js';
 import { startStatusUpdater } from './status/status.js';
 import { connectStorage } from './storage.js';
 import { handleTicketInteraction } from './tickets/interactions.js';
@@ -16,6 +18,7 @@ import { handleTaraqInteraction } from './taraq/lobby.js';
 import { removeTicket } from './tickets/settings.js';
 import { handleWelcomeInteraction } from './welcome/interactions.js';
 import { onMemberJoin } from './welcome/join.js';
+import { onVoiceStateUpdate, rejoinAll } from './voice/stay.js';
 
 if (!TOKEN) {
   console.error('Missing DISCORD_TOKEN. Copy .env.example to .env and paste your bot token into it.');
@@ -31,6 +34,7 @@ const interactionHandlers = {
   welcome: handleWelcomeInteraction,
   ticket: handleTicketInteraction,
   taraq: handleTaraqInteraction,
+  gtn: handleGtnInteraction,
 };
 
 const client = new Client({
@@ -40,6 +44,8 @@ const client = new Client({
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
     GatewayIntentBits.GuildInvites,
+    // Needed to join voice channels (?join) and notice when the bot is kicked from one.
+    GatewayIntentBits.GuildVoiceStates,
   ],
   // Lets "member left" fire for members who joined before the bot started.
   partials: [Partials.GuildMember],
@@ -50,12 +56,22 @@ client.commandList = commandList;
 client.once(Events.ClientReady, async (c) => {
   console.log(`✅ Logged in as ${c.user.tag} — prefix "${PREFIX}" — ${c.guilds.cache.size} server(s)`);
   c.user.setActivity(`${PREFIX}help`);
+  rejoinAll(c);
   await cacheAllInvites(c);
   startStatusUpdater(c);
 });
 
 client.on(Events.MessageCreate, async (message) => {
-  if (message.author.bot || !message.inGuild() || !message.content.startsWith(PREFIX)) return;
+  if (message.author.bot || !message.inGuild()) return;
+
+  // Guesses in the Guess The Number channel.
+  try {
+    if (await handleGuess(message)) return;
+  } catch (err) {
+    console.error('[gtn]', err);
+  }
+
+  if (!message.content.startsWith(PREFIX)) return;
 
   const args = message.content.slice(PREFIX.length).trim().split(/\s+/);
   const command = commands.get(args.shift()?.toLowerCase());
@@ -88,6 +104,7 @@ client.on(Events.GuildMemberAdd, onMemberJoinInvite);
 client.on(Events.GuildMemberRemove, onMemberLeaveInvite);
 client.on(Events.InviteCreate, onInviteCreate);
 client.on(Events.GuildCreate, cacheGuildInvites);
+client.on(Events.VoiceStateUpdate, onVoiceStateUpdate);
 // A ticket channel deleted by hand shouldn't count as an open ticket any more.
 client.on(Events.ChannelDelete, (channel) => channel.guild && removeTicket(channel.guild.id, channel.id));
 client.on(Events.Error, (err) => console.error('[client]', err));
