@@ -15,6 +15,7 @@ export const DEFAULT_GTN = {
   min: 1,
   max: 1000,
   hints: true, // ⬆️ / ⬇️ reaction on wrong guesses
+  oneReaction: true, // with hints on, react only ⬆️ / ⬇️ (no ❌) — faster in busy games
   hotCold: false, // 🔥 when a guess is very close
   deleteInvalid: false, // delete messages in the game channel that aren't numbers
   turnMode: false, // nobody can guess twice in a row

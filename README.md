@@ -177,6 +177,7 @@ Reactions on each guess: ❌ wrong, ⬆️ / ⬇️ higher / lower, 🔥 very cl
 | 🔢 Number Range | Lowest and highest number (default 1 – 1000) |
 | 1️⃣ Set the Number | Pick the secret number yourself (starts a new round) |
 | ⬆️ Higher or Lower Hints | React ⬆️ / ⬇️ on wrong guesses |
+| ⚡ One Reaction Only | On by default: wrong guesses get just ⬆️ / ⬇️ (no ❌), so hints appear instantly. Discord lets a bot add only about 4 reactions a second per channel, so every extra reaction slows a busy game |
 | 🔥 Hot / Cold Hint | React 🔥 when a guess is within 2% of the range |
 | 🗑️ Delete Non-Numbers | Delete chat in the game channel (commands and staff messages are kept) |
 | 🔁 Turn Guessing | Nobody can guess twice in a row (unless nobody else guesses for 10 seconds) |

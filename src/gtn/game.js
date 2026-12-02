@@ -44,7 +44,8 @@ export function formatDuration(ms) {
 
 export function rulesLines(s) {
   return [
-    s.hints && '⬆️ / ⬇️ — the number is higher / lower than your guess',
+    s.hints && `⬆️ / ⬇️ — wrong, the number is higher / lower${s.oneReaction ? '' : ' (with ❌)'}`,
+    !s.hints && '❌ — wrong guess',
     s.hotCold && '🔥 — you’re very close!',
     s.guessLimit && `🔒 — ${s.guessLimit} guesses per person each round`,
     s.turnMode && `🔁 — no guessing twice in a row (unless nobody else guesses for ${TURN_WAIT_MS / 1000}s)`,
@@ -168,7 +169,10 @@ export async function handleGuess(message) {
     return true;
   }
 
-  const reactions = ['❌'];
+  // Discord lets a bot add only about one reaction every 0.25 s per channel, so each extra
+  // reaction queues up in a busy game. With hints on, ⬆️ / ⬇️ alone already means "wrong",
+  // so One Reaction mode skips the ❌ and the hint shows up straight away.
+  const reactions = settings.hints && settings.oneReaction ? [] : ['❌'];
   if (settings.hints) reactions.push(guess < round.number ? '⬆️' : '⬇️');
   const close = Math.max(1, Math.round((settings.max - settings.min) * CLOSE_SHARE));
   if (settings.hotCold && Math.abs(guess - round.number) <= close) reactions.push('🔥');

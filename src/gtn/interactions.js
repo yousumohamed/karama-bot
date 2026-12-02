@@ -44,6 +44,7 @@ const menuHandlers = {
   range: (i) => i.showModal(rangeModal(getGtn(i.guildId))),
   set_number: (i) => i.showModal(numberModal(getGtn(i.guildId))),
   hints: toggle('hints'),
+  one_reaction: toggle('oneReaction'),
   hot_cold: toggle('hotCold'),
   delete_invalid: toggle('deleteInvalid'),
   turn: toggle('turnMode'),
