@@ -110,7 +110,7 @@ export function roundInfo(guildId) {
 }
 
 const react = (message, emojis) =>
-  emojis.reduce((chain, emoji) => chain.then(() => message.react(emoji)), Promise.resolve()).catch(() => {});
+  Promise.allSettled(emojis.map((emoji) => message.react(emoji)));
 
 /**
  * Called for every message. Returns true when the message belonged to the game
