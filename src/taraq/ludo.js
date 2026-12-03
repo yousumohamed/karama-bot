@@ -26,9 +26,13 @@ function currentPlayer(game) {
   return game.players[game.currentIndex];
 }
 
+function minimumRemoval(game) {
+  return Math.max(1, game.pendingRoll.value - (MAX_POINTS - currentPlayer(game).points));
+}
+
 function targetChoices(game, type) {
   if (type === 'jail') return activePlayers(game).filter((p) => p.id !== currentPlayer(game).id && p.points < currentPlayer(game).points);
-  if (type === 'remove') return activePlayers(game).filter((p) => p.id !== currentPlayer(game).id && p.points > 0);
+  if (type === 'remove') return activePlayers(game).filter((p) => p.id !== currentPlayer(game).id && p.points >= minimumRemoval(game));
   return game.players.filter((p) => p.jailed && p.jailedByRoll === game.pendingRoll.face);
 }
 
@@ -116,7 +120,7 @@ function lastTurnLine(result) {
   const action = {
     bank: `kept ${result.value} points`,
     jail: 'jailed player(s)',
-    remove: `removed ${result.value} points from a player`,
+    remove: `removed ${result.value} points from a player and kept ${result.kept} leftover points`,
     open: 'opened a jailed player',
   }[result.action] ?? 'completed an action';
   return `Last turn: <@${result.playerId}> rolled **${result.face}** and ${action}${targets}.\n\n`;
@@ -134,7 +138,7 @@ async function gameView(game) {
         : game.stage === 'action'
           ? `**Turn ${game.turn} • <@${currentPlayer(game).id}> rolled ${game.pendingRoll.face}**\nChoose one action:\n• Keep **${game.pendingRoll.value}** points (score cap: **${MAX_POINTS}**)\n• Jail any number of active players with fewer points than you\n• Remove **1–${game.pendingRoll.value}** points from an opponent\n• Open any number of players jailed by a **${game.pendingRoll.face}**\n\n${playerLines(game)}`
           : game.stage === 'amount'
-            ? `**Turn ${game.turn} • <@${currentPlayer(game).id}>**\nChoose how many points to remove from <@${game.pendingAction.selectedTargetId}>.\n\n${playerLines(game)}`
+            ? `**Turn ${game.turn} • <@${currentPlayer(game).id}>**\nChoose how many points to remove from <@${game.pendingAction.selectedTargetId}>. Any unused part of the roll goes to your score, up to ${MAX_POINTS} total.\n\n${playerLines(game)}`
             : game.stage === 'target'
             ? `**Turn ${game.turn} • <@${currentPlayer(game).id}>**\nChoose the target${game.pendingAction.type === 'remove' ? '' : 's'} for the **${game.pendingAction.type}** action below.\n\n${playerLines(game)}`
             : `**Turn ${game.turn} • <@${currentPlayer(game).id}>**\nPress **Roll Dice** to roll one random face. You do not choose the result. Rolls 1–4 pass the turn; 5 or 6 gives you action buttons.\n\n${lastTurnLine(game.lastResult)}${playerLines(game)}`)
@@ -153,8 +157,8 @@ async function gameView(game) {
     const face = game.pendingRoll.face;
     const value = game.pendingRoll.value;
     const actor = currentPlayer(game);
-    const opponents = activePlayers(game).filter((p) => p.id !== actor.id);
     const jailTargets = targetChoices(game, 'jail');
+    const removeTargets = targetChoices(game, 'remove');
     const prisoners = game.players.filter((p) => p.jailed && p.jailedByRoll === face);
     const keepDisabled = actor.points + value > MAX_POINTS;
     const forceActionNote = keepDisabled
@@ -166,22 +170,23 @@ async function gameView(game) {
       row(
         button('ludo_bank', `Keep ${value} Points`, '💰', ButtonStyle.Success, keepDisabled),
         button('ludo_jail', 'Jail Players', '🔒', ButtonStyle.Danger, !jailTargets.length),
-        button('ludo_remove', `Remove 1–${value} Points`, '➖', ButtonStyle.Secondary, !opponents.some((p) => p.points > 0)),
+        button('ludo_remove', `Remove 1–${value} Points`, '➖', ButtonStyle.Secondary, !removeTargets.length),
         button('ludo_open', 'Open Players', '🔓', ButtonStyle.Primary, keepDisabled || !prisoners.length),
       ),
     ];
   } else if (game.stage === 'amount') {
     const target = game.players.find((player) => player.id === game.pendingAction.selectedTargetId);
+    const minAmount = minimumRemoval(game);
     const maxAmount = Math.min(game.pendingRoll.value, target?.points ?? 0);
     const menu = new StringSelectMenuBuilder()
       .setCustomId('taraq:ludo_remove_amount')
-      .setPlaceholder(`Choose 1–${maxAmount} points to remove`)
+      .setPlaceholder(`Choose ${minAmount}–${maxAmount} points to remove`)
       .setMinValues(1)
       .setMaxValues(1)
-      .addOptions(Array.from({ length: maxAmount }, (_, index) => ({
-        label: `${index + 1} point${index === 0 ? '' : 's'}`,
-        value: String(index + 1),
-      })));
+      .addOptions(Array.from({ length: Math.max(0, maxAmount - minAmount + 1) }, (_, index) => {
+        const amount = minAmount + index;
+        return { label: `${amount} point${amount === 1 ? '' : 's'}`, value: String(amount) };
+      }));
     components = [
       activeIndicator,
       row(menu),
@@ -290,7 +295,11 @@ async function applyAction(message, game, type, targetIds = [], removalAmount = 
     }
   } else if (type === 'remove') {
     const target = game.players.find((p) => p.id === targetIds[0] && !p.jailed && p.id !== actor.id);
-    if (target) target.points = Math.max(0, target.points - (removalAmount ?? value));
+    if (target) {
+      const removed = Math.min(removalAmount ?? value, target.points);
+      target.points -= removed;
+      actor.points = Math.min(MAX_POINTS, actor.points + value - removed);
+    }
   } else if (type === 'open') {
     for (const id of targetIds) {
       const target = game.players.find((p) => p.id === id && p.jailed && p.jailedByRoll === face);
@@ -299,7 +308,13 @@ async function applyAction(message, game, type, targetIds = [], removalAmount = 
       target.jailedByRoll = null;
     }
   }
-  game.lastResult = { ...game.lastResult, action: type, value: type === 'remove' ? removalAmount : value, targetIds };
+  game.lastResult = {
+    ...game.lastResult,
+    action: type,
+    value: type === 'remove' ? removalAmount : value,
+    kept: type === 'remove' ? value - removalAmount : 0,
+    targetIds,
+  };
   game.pendingRoll = null;
   game.pendingAction = null;
   game.stage = 'rolling';
@@ -360,8 +375,9 @@ export async function handleLudoInteraction(i) {
     }
     const target = targetChoices(game, 'remove').find((player) => player.id === game.pendingAction.selectedTargetId);
     const amount = Number(i.values[0]);
+    const minimum = minimumRemoval(game);
     const maximum = Math.min(game.pendingRoll.value, target?.points ?? 0);
-    if (!target || !Number.isInteger(amount) || amount < 1 || amount > maximum) {
+    if (!target || !Number.isInteger(amount) || amount < minimum || amount > maximum) {
       return i.reply(ephemeral('Choose a valid removal amount for this player.'));
     }
     game.busy = true;
