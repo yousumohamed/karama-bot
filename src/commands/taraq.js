@@ -2,10 +2,9 @@ import { MAX_PLAYERS, MIN_PLAYERS, createLobby } from '../taraq/lobby.js';
 
 export default {
   name: 'taraq',
-  aliases: ['trq'],
-  title: '🎲 Taraq Ludo',
+  title: '🎲 Taraq Shuffle',
   usage: [
-    ['taraq', 'Open a lobby — players join, the host shuffles the order, and the first player starts Ludo'],
+    ['taraq', 'Open a lobby and shuffle players into a random order; does not start Ludo'],
     ['taraq <max>', `Same, with a player limit (${MIN_PLAYERS}–${MAX_PLAYERS}), e.g. \`?taraq 8\``],
   ],
 

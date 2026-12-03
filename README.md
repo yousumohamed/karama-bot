@@ -137,9 +137,11 @@ After 15 minutes the bot also shows the average, lowest and highest ping of the 
 `?help` lists every command; `?help <command>` shows one (e.g. `?help ticket`).
 # karama-bot
 
-## Taraq Ludo
+## Taraq Shuffle and Ludo
 
-Type `?taraq` or `?trq` to open a lobby (or `?taraq 8` to limit it to 8 players). The host joins automatically. When the host shuffles the players, the first player in the new order presses **Start Game**.
+`?taraq` is the original shuffle-only command. It opens a lobby, then shows the final random order when the host presses **Start**. Use `?taraq 8` to set a player limit.
+
+`?trq` opens the same lobby but starts Ludo after the shuffle. The first player presses **Start Game**. Use `?trq 8` to set a player limit.
 
 | Button | Who | What it does |
 | --- | --- | --- |
@@ -148,10 +150,9 @@ Type `?taraq` or `?trq` to open a lobby (or `?taraq 8` to limit it to 8 players)
 | 🎲 Start | Host | Shuffles players, then opens the Ludo board (needs at least 2 players) |
 | ✖️ Cancel | Host | Closes the lobby |
 
-After the shuffle, the first player presses **Start Game**. Each turn has one **Roll Dice** button: the player gets one random result from 1–6 and never chooses a die or result. A roll of 1–4 passes the turn; 5 is worth 5 points and 6 is worth 10 points. On a 5 or 6, the player can keep the points, jail any number of opponents, remove that many points from an opponent, or open any number of players jailed with the same die face. Jailed players skip turns. The match ends immediately when only one player is not jailed, and the board shows the winner and final scores.
+Each Ludo turn has one **Roll Dice** button. The player gets one random result from 1–6; they do not choose a die or result. The balance check adjusts high/low results toward the other active players so one player doesn't keep getting all the 5s and 6s. A roll of 1–4 passes the turn. A 5 is worth 5 points and a 6 is worth 10. A player's score cannot exceed 10. Keeping points is disabled if it would go over 10; the player must jail or reduce an opponent's score instead. Jailing can target any number of active players with fewer points than the current player; players with equal or higher scores are not selectable. When removing points, the player chooses an amount from 1 up to the roll value (5 or 10), limited by the opponent's current score. A player can open any number jailed by the matching face. Jailed players skip turns. The match ends as soon as one player remains unjailed.
 
-The game board uses the dice faces and background from the `ludo/` folder. Lobbies close after 60 minutes. Active matches are kept in memory and end if the bot restarts.
-The current player's name is shown on the board image, and turn rolls/actions update the public match message so everyone can follow. Target menus list only players in that match.
+The game board uses the dice faces and background from the `ludo/` folder. It shows the current player's name and a green `Player's Round` indicator; rolls and actions update the public match message for everyone to watch. Target menus list only players in that match. Lobbies close after 60 minutes. Active matches are kept in memory and end if the bot restarts.
 
 ## Voice channel (24/7)
 

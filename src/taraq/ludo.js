@@ -12,6 +12,7 @@ const FACE_FILES = Object.fromEntries(
   await Promise.all(Array.from({ length: 6 }, async (_, i) => [i + 1, await readFile(path.join(ASSET_DIR, `${['one', 'two', 'three', 'four', 'five', 'six'][i]}.png`))])),
 );
 const TARGET_PAGE_SIZE = 25;
+const MAX_POINTS = 10;
 const games = new Map();
 
 const button = (action, label, emoji, style, disabled = false) =>
@@ -26,9 +27,25 @@ function currentPlayer(game) {
 }
 
 function targetChoices(game, type) {
-  if (type === 'jail') return activePlayers(game).filter((p) => p.id !== currentPlayer(game).id);
+  if (type === 'jail') return activePlayers(game).filter((p) => p.id !== currentPlayer(game).id && p.points < currentPlayer(game).points);
   if (type === 'remove') return activePlayers(game).filter((p) => p.id !== currentPlayer(game).id && p.points > 0);
   return game.players.filter((p) => p.jailed && p.jailedByRoll === game.pendingRoll.face);
+}
+
+function rollFace(game, player) {
+  player.rollCount ??= 0;
+  player.usefulRolls ??= 0;
+  let face = randomInt(1, 7);
+  const others = activePlayers(game).filter((other) => other.id !== player.id);
+  if (others.length) {
+    const playerRate = player.rollCount ? player.usefulRolls / player.rollCount : 0;
+    const otherRate = others.reduce((sum, other) => sum + (other.rollCount ? other.usefulRolls / other.rollCount : 0), 0) / others.length;
+    if (playerRate < otherRate && face < 5) face = randomInt(5, 7);
+    else if (playerRate > otherRate && face >= 5) face = randomInt(1, 5);
+  }
+  player.rollCount++;
+  if (face >= 5) player.usefulRolls++;
+  return face;
 }
 
 const xmlEscape = (value) => String(value).replace(/[<>&"']/g, (char) => ({
@@ -111,33 +128,65 @@ async function gameView(game) {
     .setColor(game.stage === 'finished' ? 0xf1c40f : BRAND_COLOR)
     .setTitle(game.stage === 'finished' ? '🏆 Taraq Ludo — Final Dashboard' : '🎲 Taraq Ludo')
     .setDescription(game.stage === 'waiting'
-      ? `Shuffled order is ready. **<@${game.players[0].id}>** starts the match.\n\nThere is one die. The active player presses **Roll Dice** and gets one random result from 1 to 6. Rolls 1–4 pass the turn; 5 is worth 5 points and 6 is worth 10 points.\n\n${playerLines(game)}`
+      ? `Shuffled order is ready. **<@${game.players[0].id}>** starts the match.\n\nThere is one die. The active player presses **Roll Dice** and gets one random result from 1 to 6. The bot balances 5/6 rolls across active players to prevent one player getting all the useful rolls. Rolls 1–4 pass the turn; 5 is worth 5 points and 6 is worth 10 points. Scores cannot exceed 10. You can jail only active players with fewer points than you.\n\n${playerLines(game)}`
       : game.stage === 'finished'
         ? `**Winner:** ${game.winnerId ? `<@${game.winnerId}>` : 'No winner'}\n\nThe match ends as soon as only one player is not jailed. Jailed players do not wait for rescue after the match ends.\n\n${playerLines(game)}`
         : game.stage === 'action'
-          ? `**Turn ${game.turn} • <@${currentPlayer(game).id}> rolled ${game.pendingRoll.face}**\nChoose one action:\n• Keep **${game.pendingRoll.value}** points\n• Jail any number of opponents\n• Remove **${game.pendingRoll.value}** points from an opponent\n• Open any number of players jailed by a **${game.pendingRoll.face}**\n\n${playerLines(game)}`
-          : game.stage === 'target'
+          ? `**Turn ${game.turn} • <@${currentPlayer(game).id}> rolled ${game.pendingRoll.face}**\nChoose one action:\n• Keep **${game.pendingRoll.value}** points (score cap: **${MAX_POINTS}**)\n• Jail any number of active players with fewer points than you\n• Remove **1–${game.pendingRoll.value}** points from an opponent\n• Open any number of players jailed by a **${game.pendingRoll.face}**\n\n${playerLines(game)}`
+          : game.stage === 'amount'
+            ? `**Turn ${game.turn} • <@${currentPlayer(game).id}>**\nChoose how many points to remove from <@${game.pendingAction.selectedTargetId}>.\n\n${playerLines(game)}`
+            : game.stage === 'target'
             ? `**Turn ${game.turn} • <@${currentPlayer(game).id}>**\nChoose the target${game.pendingAction.type === 'remove' ? '' : 's'} for the **${game.pendingAction.type}** action below.\n\n${playerLines(game)}`
             : `**Turn ${game.turn} • <@${currentPlayer(game).id}>**\nPress **Roll Dice** to roll one random face. You do not choose the result. Rolls 1–4 pass the turn; 5 or 6 gives you action buttons.\n\n${lastTurnLine(game.lastResult)}${playerLines(game)}`)
     .setImage('attachment://taraq-ludo-board.png')
     .setFooter({ text: `5 = 5 points / jail any number • 6 = 10 points / jail any number • Match ${game.stage === 'finished' ? 'complete' : 'in progress'}` });
 
   let components = [];
+  const activeIndicator = game.stage === 'finished' ? null : row(
+    button('ludo_turn_indicator', `${currentPlayer(game)?.name ?? 'Player'}'s Round`, '🟢', ButtonStyle.Success).setDisabled(true),
+  );
   if (game.stage === 'waiting') {
-    components = [row(button('ludo_start', 'Start Game', '▶️', ButtonStyle.Success))];
+    components = [activeIndicator, row(button('ludo_start', 'Start Game', '▶️', ButtonStyle.Success))];
   } else if (game.stage === 'rolling') {
-    components = [row(button('ludo_roll', 'Roll Dice', '🎲', ButtonStyle.Primary))];
+    components = [activeIndicator, row(button('ludo_roll', 'Roll Dice', '🎲', ButtonStyle.Primary))];
   } else if (game.stage === 'action') {
     const face = game.pendingRoll.face;
     const value = game.pendingRoll.value;
-    const opponents = activePlayers(game).filter((p) => p.id !== currentPlayer(game).id);
+    const actor = currentPlayer(game);
+    const opponents = activePlayers(game).filter((p) => p.id !== actor.id);
+    const jailTargets = targetChoices(game, 'jail');
     const prisoners = game.players.filter((p) => p.jailed && p.jailedByRoll === face);
-    components = [row(
-      button('ludo_bank', `Keep ${value} Points`, '💰', ButtonStyle.Success),
-      button('ludo_jail', 'Jail Players', '🔒', ButtonStyle.Danger, !opponents.length),
-      button('ludo_remove', `Remove ${value} Points`, '➖', ButtonStyle.Secondary, !opponents.some((p) => p.points > 0)),
-      button('ludo_open', 'Open Players', '🔓', ButtonStyle.Primary, !prisoners.length),
-    )];
+    const keepDisabled = actor.points + value > MAX_POINTS;
+    const forceActionNote = keepDisabled
+      ? `\n\n⚠️ Your score is **${actor.points}/${MAX_POINTS}**. Keeping ${value} would exceed the ${MAX_POINTS}-point limit, so choose **Jail Players** or **Remove Points**.`
+      : '';
+    embed.setDescription(`${embed.data.description}${forceActionNote}`);
+    components = [
+      activeIndicator,
+      row(
+        button('ludo_bank', `Keep ${value} Points`, '💰', ButtonStyle.Success, keepDisabled),
+        button('ludo_jail', 'Jail Players', '🔒', ButtonStyle.Danger, !jailTargets.length),
+        button('ludo_remove', `Remove 1–${value} Points`, '➖', ButtonStyle.Secondary, !opponents.some((p) => p.points > 0)),
+        button('ludo_open', 'Open Players', '🔓', ButtonStyle.Primary, keepDisabled || !prisoners.length),
+      ),
+    ];
+  } else if (game.stage === 'amount') {
+    const target = game.players.find((player) => player.id === game.pendingAction.selectedTargetId);
+    const maxAmount = Math.min(game.pendingRoll.value, target?.points ?? 0);
+    const menu = new StringSelectMenuBuilder()
+      .setCustomId('taraq:ludo_remove_amount')
+      .setPlaceholder(`Choose 1–${maxAmount} points to remove`)
+      .setMinValues(1)
+      .setMaxValues(1)
+      .addOptions(Array.from({ length: maxAmount }, (_, index) => ({
+        label: `${index + 1} point${index === 0 ? '' : 's'}`,
+        value: String(index + 1),
+      })));
+    components = [
+      activeIndicator,
+      row(menu),
+      row(button('ludo_cancel_amount', 'Back to Players', '↩️', ButtonStyle.Secondary)),
+    ];
   } else if (game.stage === 'target') {
     const action = game.pendingAction.type;
     const face = game.pendingRoll.face;
@@ -175,6 +224,7 @@ async function gameView(game) {
     }
     targetButtons.push(button('ludo_cancel_action', 'Back', '↩️', ButtonStyle.Secondary));
     components = [
+      activeIndicator,
       row(menu),
       row(...targetButtons),
     ];
@@ -205,6 +255,8 @@ export async function createLudoGame(message, lobby, order) {
       points: 0,
       jailed: false,
       jailedByRoll: null,
+      rollCount: 0,
+      usefulRolls: 0,
     })),
     currentIndex: 0,
     turn: 1,
@@ -223,22 +275,22 @@ function actionMenu(game, type) {
   game.stage = 'target';
 }
 
-async function applyAction(message, game, type, targetIds = []) {
+async function applyAction(message, game, type, targetIds = [], removalAmount = null) {
   const actor = currentPlayer(game);
   const { face, value } = game.pendingRoll;
   if (type === 'bank') {
-    actor.points += value;
+    actor.points = Math.min(MAX_POINTS, actor.points + value);
   } else if (type === 'jail') {
     for (const id of targetIds) {
       const target = game.players.find((p) => p.id === id);
-      if (target && !target.jailed && target.id !== actor.id) {
+      if (target && !target.jailed && target.id !== actor.id && target.points < actor.points) {
         target.jailed = true;
         target.jailedByRoll = face;
       }
     }
   } else if (type === 'remove') {
     const target = game.players.find((p) => p.id === targetIds[0] && !p.jailed && p.id !== actor.id);
-    if (target) target.points = Math.max(0, target.points - value);
+    if (target) target.points = Math.max(0, target.points - (removalAmount ?? value));
   } else if (type === 'open') {
     for (const id of targetIds) {
       const target = game.players.find((p) => p.id === id && p.jailed && p.jailedByRoll === face);
@@ -247,7 +299,7 @@ async function applyAction(message, game, type, targetIds = []) {
       target.jailedByRoll = null;
     }
   }
-  game.lastResult = { ...game.lastResult, action: type, value, targetIds };
+  game.lastResult = { ...game.lastResult, action: type, value: type === 'remove' ? removalAmount : value, targetIds };
   game.pendingRoll = null;
   game.pendingAction = null;
   game.stage = 'rolling';
@@ -261,7 +313,7 @@ export async function handleLudoInteraction(i) {
   if (!action?.startsWith('ludo_')) return false;
   const game = games.get(i.message.id);
   if (!game) {
-    await i.reply(ephemeral('⌛ This Taraq Ludo match has ended or the bot restarted. Start a new `?taraq` game.'));
+    await i.reply(ephemeral('⌛ This Taraq Ludo match has ended or the bot restarted. Start a new `?trq` game.'));
     return true;
   }
   if (game.busy) {
@@ -299,6 +351,26 @@ export async function handleLudoInteraction(i) {
     }
     game.pendingAction.page = nextPage;
     await i.update(await gameView(game));
+    return true;
+  }
+
+  if (action === 'ludo_remove_amount' && i.isStringSelectMenu()) {
+    if (game.stage !== 'amount' || game.pendingAction?.actorId !== i.user.id) {
+      return i.reply(ephemeral('The point removal selection is no longer active.'));
+    }
+    const target = targetChoices(game, 'remove').find((player) => player.id === game.pendingAction.selectedTargetId);
+    const amount = Number(i.values[0]);
+    const maximum = Math.min(game.pendingRoll.value, target?.points ?? 0);
+    if (!target || !Number.isInteger(amount) || amount < 1 || amount > maximum) {
+      return i.reply(ephemeral('Choose a valid removal amount for this player.'));
+    }
+    game.busy = true;
+    try {
+      await i.deferUpdate();
+      await applyAction(i.message, game, 'remove', [target.id], amount);
+    } finally {
+      game.busy = false;
+    }
     return true;
   }
 
@@ -340,6 +412,12 @@ export async function handleLudoInteraction(i) {
       await i.update(await gameView(game));
       return true;
     }
+    if (type === 'remove') {
+      game.pendingAction.selectedTargetId = selected[0];
+      game.stage = 'amount';
+      await i.update(await gameView(game));
+      return true;
+    }
     game.busy = true;
     try {
       await i.deferUpdate();
@@ -358,14 +436,24 @@ export async function handleLudoInteraction(i) {
     return true;
   }
 
+  if (action === 'ludo_cancel_amount') {
+    if (game.stage !== 'amount') return i.reply(ephemeral('There is no removal amount to go back from.'));
+    delete game.pendingAction.selectedTargetId;
+    game.pendingAction.page = 0;
+    game.stage = 'target';
+    await i.update(await gameView(game));
+    return true;
+  }
+
   if (action === 'ludo_roll') {
     if (game.stage !== 'rolling') return i.reply(ephemeral('Finish the current dice action first.'));
     game.busy = true;
     try {
       await i.deferUpdate();
-      const face = randomInt(1, 7);
+      const player = currentPlayer(game);
+      const face = rollFace(game, player);
       game.face = face;
-      game.lastResult = { playerId: currentPlayer(game).id, face };
+      game.lastResult = { playerId: player.id, face };
       if (face >= 5) {
         game.pendingRoll = { face, value: face === 5 ? 5 : 10 };
         game.stage = 'action';
@@ -385,6 +473,9 @@ export async function handleLudoInteraction(i) {
   }
 
   if (action === 'ludo_bank') {
+    if (currentPlayer(game).points + game.pendingRoll.value > MAX_POINTS) {
+      return i.reply(ephemeral(`Keeping those points would exceed the ${MAX_POINTS}-point limit. Choose **Jail Players** or **Remove Points**.`));
+    }
     game.busy = true;
     try {
       await i.deferUpdate();
@@ -396,12 +487,7 @@ export async function handleLudoInteraction(i) {
   }
   if (action === 'ludo_jail' || action === 'ludo_remove' || action === 'ludo_open') {
     const type = action.slice('ludo_'.length);
-    const face = game.pendingRoll.face;
-    const candidates = type === 'jail'
-      ? activePlayers(game).filter((p) => p.id !== i.user.id)
-      : type === 'remove'
-        ? activePlayers(game).filter((p) => p.id !== i.user.id && p.points > 0)
-        : game.players.filter((p) => p.jailed && p.jailedByRoll === face);
+    const candidates = targetChoices(game, type);
     if (!candidates.length) return i.reply(ephemeral('There are no valid players for that action right now.'));
     actionMenu(game, type);
     await i.update(await gameView(game));

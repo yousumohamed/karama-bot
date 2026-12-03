@@ -4,8 +4,8 @@ import { BRAND_COLOR, PREFIX } from '../config.js';
 import { ephemeral, row } from '../ui.js';
 import { createLudoGame, handleLudoInteraction } from './ludo.js';
 
-// A ?taraq lobby: players join with a button, the host presses Start and the
-// bot shuffles everyone into a random order (who goes 1st, who goes last).
+// Shared Taraq lobby: ?taraq shows only the shuffled order; ?trq hands that
+// order into the Ludo game. Players join with a button and the host starts.
 // Lobbies only live in memory — they are short-lived, so a restart just ends them.
 
 export const MIN_PLAYERS = 2;
@@ -61,6 +61,7 @@ function lobbyView(lobby) {
         '',
         'Click **Join** to get in. When everyone is in, the host presses **Start**',
         'and the bot shuffles all players into a random order.',
+        lobby.playLudo ? 'The first player then starts the Ludo game.' : 'The final order is shown; no Ludo game starts.',
       ].join('\n'),
     )
     .setFooter({ text: `Needs at least ${MIN_PLAYERS} players • Closes after ${EXPIRE_MINUTES} minutes` });
@@ -94,6 +95,21 @@ function shufflingView(lobby, frame) {
   };
 }
 
+function resultView(lobby, order) {
+  return {
+    embeds: [
+      new EmbedBuilder()
+        .setColor(BRAND_COLOR)
+        .setTitle('🎲 Taraq — Final Order')
+        .setDescription(orderLines(order))
+        .setFooter({ text: `${order.length} players • Host: ${lobby.hostName}` })
+        .setTimestamp(),
+    ],
+    components: [],
+    allowedMentions: { parse: [] },
+  };
+}
+
 const closedView = (text) => ({
   embeds: [new EmbedBuilder().setColor(0x99aab5).setTitle('🎲 Taraq Lobby').setDescription(text)],
   components: [],
@@ -108,13 +124,14 @@ function closeLobby(lobby) {
 }
 
 /** Posts a new lobby in the channel of `message`, with its author as host. */
-export async function createLobby(message, max) {
+export async function createLobby(message, max, { playLudo = false } = {}) {
   const lobby = {
     hostId: message.author.id,
     hostName: message.member?.displayName ?? message.author.username,
     players: [message.author.id],
     playerNames: { [message.author.id]: message.member?.displayName ?? message.author.username },
     max,
+    playLudo,
     started: false,
   };
   const sent = await message.channel.send(lobbyView(lobby));
@@ -169,7 +186,9 @@ const handlers = {
         await i.message.edit(shufflingView(lobby, frame)).catch(() => {});
       }
       await wait(FRAME_MS);
-      await createLudoGame(i.message, lobby, shuffle(lobby.players));
+      const order = shuffle(lobby.players);
+      if (lobby.playLudo) await createLudoGame(i.message, lobby, order);
+      else await i.message.edit(resultView(lobby, order));
     } finally {
       closeLobby(lobby);
     }
