@@ -113,6 +113,7 @@ export async function createLobby(message, max) {
     hostId: message.author.id,
     hostName: message.member?.displayName ?? message.author.username,
     players: [message.author.id],
+    playerNames: { [message.author.id]: message.member?.displayName ?? message.author.username },
     max,
     started: false,
   };
@@ -139,6 +140,7 @@ const handlers = {
     if (lobby.players.includes(i.user.id)) return i.reply(ephemeral('ℹ️ You’re already in this lobby.'));
     if (lobby.max && lobby.players.length >= lobby.max) return i.reply(ephemeral('❌ This lobby is full.'));
     lobby.players.push(i.user.id);
+    lobby.playerNames[i.user.id] = i.member?.displayName ?? i.user.globalName ?? i.user.username;
     return i.update(lobbyView(lobby));
   },
 
@@ -148,6 +150,7 @@ const handlers = {
     }
     if (!lobby.players.includes(i.user.id)) return i.reply(ephemeral('ℹ️ You’re not in this lobby.'));
     lobby.players = lobby.players.filter((id) => id !== i.user.id);
+    delete lobby.playerNames[i.user.id];
     return i.update(lobbyView(lobby));
   },
 
@@ -181,7 +184,7 @@ const handlers = {
 
 export async function handleTaraqInteraction(i) {
   if (!i.inCachedGuild()) return;
-  if ((i.isButton() || i.isUserSelectMenu()) && i.customId.startsWith('taraq:ludo_')) {
+  if ((i.isButton() || i.isStringSelectMenu()) && i.customId.startsWith('taraq:ludo_')) {
     return handleLudoInteraction(i);
   }
   if (!i.isButton()) return;

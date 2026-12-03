@@ -148,9 +148,10 @@ Type `?taraq` or `?trq` to open a lobby (or `?taraq 8` to limit it to 8 players)
 | 🎲 Start | Host | Shuffles players, then opens the Ludo board (needs at least 2 players) |
 | ✖️ Cancel | Host | Closes the lobby |
 
-After the shuffle, the first player starts the match. Players take turns choosing one of the four dice. A roll of 1–4 passes the turn; 5 is worth 5 points and 6 is worth 10 points. On a 5 or 6, the player can keep the points, jail opponents (one on a 5, up to ten on a 6), remove that many points from an opponent, or open a player jailed with the same die face. Jailed players skip turns. The last player who is not jailed wins, and the board shows the final score dashboard.
+After the shuffle, the first player presses **Start Game**. Each turn has one **Roll Dice** button: the player gets one random result from 1–6 and never chooses a die or result. A roll of 1–4 passes the turn; 5 is worth 5 points and 6 is worth 10 points. On a 5 or 6, the player can keep the points, jail any number of opponents, remove that many points from an opponent, or open any number of players jailed with the same die face. Jailed players skip turns. The match ends immediately when only one player is not jailed, and the board shows the winner and final scores.
 
 The game board uses the dice faces and background from the `ludo/` folder. Lobbies close after 60 minutes. Active matches are kept in memory and end if the bot restarts.
+The current player's name is shown on the board image, and turn rolls/actions update the public match message so everyone can follow. Target menus list only players in that match.
 
 ## Voice channel (24/7)
 
