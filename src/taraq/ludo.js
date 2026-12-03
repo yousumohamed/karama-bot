@@ -31,7 +31,7 @@ function minimumRemoval(game) {
 }
 
 function targetChoices(game, type) {
-  if (type === 'jail') return activePlayers(game).filter((p) => p.id !== currentPlayer(game).id && p.points <= currentPlayer(game).points);
+  if (type === 'jail') return activePlayers(game).filter((p) => p.id !== currentPlayer(game).id && p.points <= Math.min(6, game.pendingRoll.face));
   if (type === 'remove') return activePlayers(game).filter((p) => p.id !== currentPlayer(game).id && p.points >= minimumRemoval(game));
   return game.players.filter((p) => p.jailed && p.jailedByRoll === game.pendingRoll.face);
 }
@@ -119,7 +119,7 @@ function lastTurnLine(result) {
   const targets = result.targetIds?.length ? `: ${result.targetIds.map((id) => `<@${id}>`).join(', ')}` : '';
   const action = {
     bank: `kept ${result.value} points`,
-    jail: 'jailed player(s)',
+    jail: `jailed player(s) and kept ${result.kept} remaining points`,
     remove: `removed ${result.value} points from a player and kept ${result.kept} leftover points`,
     open: 'opened a jailed player',
   }[result.action] ?? 'completed an action';
@@ -132,18 +132,18 @@ async function gameView(game) {
     .setColor(game.stage === 'finished' ? 0xf1c40f : BRAND_COLOR)
     .setTitle(game.stage === 'finished' ? '🏆 Taraq Ludo — Final Dashboard' : '🎲 Taraq Ludo')
     .setDescription(game.stage === 'waiting'
-      ? `Shuffled order is ready. **<@${game.players[0].id}>** starts the match.\n\nThere is one die. The active player presses **Roll Dice** and gets one random result from 1 to 6. The bot balances 5/6 rolls across active players to prevent one player getting all the useful rolls. Rolls 1–4 pass the turn; 5 is worth 5 points and 6 is worth 10 points. Scores cannot exceed 10. You can jail active players with the same or fewer points than you.\n\n${playerLines(game)}`
+      ? `Shuffled order is ready. **<@${game.players[0].id}>** starts the match.\n\nThere is one die. The active player presses **Roll Dice** and gets one random result from 1 to 6. The bot balances 5/6 rolls across active players to prevent one player getting all the useful rolls. Rolls 1–4 pass the turn; 5 is worth 5 points and 6 is worth 10 points. Scores cannot exceed 10. On a 5 or 6, jail active players with up to the roll face in points (maximum 6); unused roll value is added to your score, up to the 10-point cap. A jailed player opens with the matching roll face.\n\n${playerLines(game)}`
       : game.stage === 'finished'
         ? `**Winner:** ${game.winnerId ? `<@${game.winnerId}>` : 'No winner'}\n\nThe match ends as soon as only one player is not jailed. Jailed players do not wait for rescue after the match ends.\n\n${playerLines(game)}`
         : game.stage === 'action'
-          ? `**Turn ${game.turn} • <@${currentPlayer(game).id}> rolled ${game.pendingRoll.face}**\nChoose one action:\n• Keep **${game.pendingRoll.value}** points (score cap: **${MAX_POINTS}**)\n• Jail any number of active players with the same or fewer points than you\n• Remove **1–${game.pendingRoll.value}** points from an opponent\n• Open any number of players jailed by a **${game.pendingRoll.face}**\n\n${playerLines(game)}`
+          ? `**Turn ${game.turn} • <@${currentPlayer(game).id}> rolled ${game.pendingRoll.face}**\nChoose one action:\n• Keep **${game.pendingRoll.value}** points (score cap: **${MAX_POINTS}**)\n• Jail active players with up to **${Math.min(6, game.pendingRoll.face)}** points; unused roll value goes to you\n• Remove **1–${game.pendingRoll.value}** points from an opponent\n• Open any number of players jailed by a **${game.pendingRoll.face}**\n\n${playerLines(game)}`
           : game.stage === 'amount'
             ? `**Turn ${game.turn} • <@${currentPlayer(game).id}>**\nChoose how many points to remove from <@${game.pendingAction.selectedTargetId}>. Any unused part of the roll goes to your score, up to ${MAX_POINTS} total.\n\n${playerLines(game)}`
             : game.stage === 'target'
             ? `**Turn ${game.turn} • <@${currentPlayer(game).id}>**\nChoose the target${game.pendingAction.type === 'remove' ? '' : 's'} for the **${game.pendingAction.type}** action below.\n\n${playerLines(game)}`
             : `**Turn ${game.turn} • <@${currentPlayer(game).id}>**\nPress **Roll Dice** to roll one random face. You do not choose the result. Rolls 1–4 pass the turn; 5 or 6 gives you action buttons.\n\n${lastTurnLine(game.lastResult)}${playerLines(game)}`)
     .setImage('attachment://taraq-ludo-board.png')
-    .setFooter({ text: `5 = 5 points / jail any number • 6 = 10 points / jail any number • Match ${game.stage === 'finished' ? 'complete' : 'in progress'}` });
+    .setFooter({ text: `5 = 5 points / jail up to 5 • 6 = 10 points / jail up to 6 • Match ${game.stage === 'finished' ? 'complete' : 'in progress'}` });
 
   let components = [];
   const activeIndicator = game.stage === 'finished' ? null : row(
@@ -159,7 +159,7 @@ async function gameView(game) {
     const actor = currentPlayer(game);
     const jailTargets = targetChoices(game, 'jail');
     const removeTargets = targetChoices(game, 'remove');
-    const prisoners = game.players.filter((p) => p.jailed && p.jailedByRoll === face);
+    const prisoners = targetChoices(game, 'open');
     const keepDisabled = actor.points + value > MAX_POINTS;
     const forceActionNote = keepDisabled
       ? `\n\n⚠️ Your score is **${actor.points}/${MAX_POINTS}**. Keeping ${value} would exceed the ${MAX_POINTS}-point limit, so choose **Jail Players** or **Remove Points**.`
@@ -171,7 +171,7 @@ async function gameView(game) {
         button('ludo_bank', `Keep ${value} Points`, '💰', ButtonStyle.Success, keepDisabled),
         button('ludo_jail', 'Jail Players', '🔒', ButtonStyle.Danger, !jailTargets.length),
         button('ludo_remove', `Remove 1–${value} Points`, '➖', ButtonStyle.Secondary, !removeTargets.length),
-        button('ludo_open', 'Open Players', '🔓', ButtonStyle.Primary, keepDisabled || !prisoners.length),
+        button('ludo_open', 'Open Players', '🔓', ButtonStyle.Primary, !prisoners.length),
       ),
     ];
   } else if (game.stage === 'amount') {
@@ -286,13 +286,19 @@ async function applyAction(message, game, type, targetIds = [], removalAmount = 
   if (type === 'bank') {
     actor.points = Math.min(MAX_POINTS, actor.points + value);
   } else if (type === 'jail') {
+    let jailCost = 0;
+    const jailedIds = [];
     for (const id of targetIds) {
       const target = game.players.find((p) => p.id === id);
-      if (target && !target.jailed && target.id !== actor.id && target.points <= actor.points) {
+      if (target && !target.jailed && target.id !== actor.id && target.points <= Math.min(6, face) && jailCost + target.points <= value) {
         target.jailed = true;
         target.jailedByRoll = face;
+        jailCost += target.points;
+        jailedIds.push(target.id);
       }
     }
+    targetIds = jailedIds;
+    actor.points = Math.min(MAX_POINTS, actor.points + value - jailCost);
   } else if (type === 'remove') {
     const target = game.players.find((p) => p.id === targetIds[0] && !p.jailed && p.id !== actor.id);
     if (target) {
@@ -312,7 +318,7 @@ async function applyAction(message, game, type, targetIds = [], removalAmount = 
     ...game.lastResult,
     action: type,
     value: type === 'remove' ? removalAmount : value,
-    kept: type === 'remove' ? value - removalAmount : 0,
+    kept: type === 'remove' ? value - removalAmount : type === 'jail' ? value - targetIds.reduce((sum, id) => sum + (game.players.find((player) => player.id === id)?.points ?? 0), 0) : 0,
     targetIds,
   };
   game.pendingRoll = null;
@@ -398,6 +404,12 @@ export async function handleLudoInteraction(i) {
     const selected = [...new Set(Object.values(game.pendingAction.pageSelections ?? {}).flat())]
       .filter((id) => targetChoices(game, type).some((player) => player.id === id));
     if (!selected.length) return i.reply(ephemeral('Select at least one match player first.'));
+    if (type === 'jail') {
+      const jailCost = selected.reduce((sum, id) => sum + (game.players.find((player) => player.id === id)?.points ?? 0), 0);
+      if (jailCost > game.pendingRoll.value) {
+        return i.reply(ephemeral(`Those players need ${jailCost} points to jail, but this roll is worth ${game.pendingRoll.value}. Select fewer players; the unused points are kept.`));
+      }
+    }
     game.busy = true;
     try {
       await i.deferUpdate();
