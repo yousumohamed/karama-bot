@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { BRAND_COLOR, PREFIX } from '../config.js';
 import { ephemeral, row } from '../ui.js';
+import { createLudoGame, handleLudoInteraction } from './ludo.js';
 
 // A ?taraq lobby: players join with a button, the host presses Start and the
 // bot shuffles everyone into a random order (who goes 1st, who goes last).
@@ -41,6 +42,16 @@ const orderLines = (ids) =>
 
 function lobbyView(lobby) {
   const count = lobby.max ? `${lobby.players.length}/${lobby.max}` : `${lobby.players.length}`;
+  const playerFields = [];
+  let fieldValue = '';
+  for (const id of lobby.players) {
+    const line = `• <@${id}>`;
+    if (fieldValue && fieldValue.length + line.length + 1 > 1024) {
+      playerFields.push({ name: `👥 Players (${count})`, value: fieldValue });
+      fieldValue = '';
+    }
+    fieldValue += `${fieldValue ? '\n' : ''}${line}`;
+  }
   const embed = new EmbedBuilder()
     .setColor(BRAND_COLOR)
     .setTitle('🎲 Taraq Lobby')
@@ -52,11 +63,8 @@ function lobbyView(lobby) {
         'and the bot shuffles all players into a random order.',
       ].join('\n'),
     )
-    .addFields({
-      name: `👥 Players (${count})`,
-      value: lobby.players.map((id) => `• <@${id}>`).join('\n'),
-    })
     .setFooter({ text: `Needs at least ${MIN_PLAYERS} players • Closes after ${EXPIRE_MINUTES} minutes` });
+  embed.addFields(playerFields.length ? [...playerFields, ...(fieldValue ? [{ name: `👥 Players (${count})`, value: fieldValue }] : [])] : [{ name: `👥 Players (${count})`, value: fieldValue || 'No players yet.' }]);
 
   const full = lobby.max && lobby.players.length >= lobby.max;
   return {
@@ -80,21 +88,6 @@ function shufflingView(lobby, frame) {
         .setColor(BRAND_COLOR)
         .setTitle(`🎲 Shuffling${'.'.repeat(frame + 1)}`)
         .setDescription(orderLines(shuffle(lobby.players)).replace(/ — \*\*(first|last)\*\*/g, '')),
-    ],
-    components: [],
-    allowedMentions: { parse: [] },
-  };
-}
-
-function resultView(lobby, order) {
-  return {
-    embeds: [
-      new EmbedBuilder()
-        .setColor(BRAND_COLOR)
-        .setTitle('🎲 Taraq — Final Order')
-        .setDescription(orderLines(order))
-        .setFooter({ text: `${order.length} players • Host: ${lobby.hostName}` })
-        .setTimestamp(),
     ],
     components: [],
     allowedMentions: { parse: [] },
@@ -173,7 +166,7 @@ const handlers = {
         await i.message.edit(shufflingView(lobby, frame)).catch(() => {});
       }
       await wait(FRAME_MS);
-      await i.message.edit(resultView(lobby, shuffle(lobby.players)));
+      await createLudoGame(i.message, lobby, shuffle(lobby.players));
     } finally {
       closeLobby(lobby);
     }
@@ -187,7 +180,11 @@ const handlers = {
 };
 
 export async function handleTaraqInteraction(i) {
-  if (!i.isButton() || !i.inCachedGuild()) return;
+  if (!i.inCachedGuild()) return;
+  if ((i.isButton() || i.isUserSelectMenu()) && i.customId.startsWith('taraq:ludo_')) {
+    return handleLudoInteraction(i);
+  }
+  if (!i.isButton()) return;
   const handler = handlers[i.customId.split(':')[1]];
   if (!handler) return;
 

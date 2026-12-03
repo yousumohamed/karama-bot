@@ -137,19 +137,20 @@ After 15 minutes the bot also shows the average, lowest and highest ping of the 
 `?help` lists every command; `?help <command>` shows one (e.g. `?help ticket`).
 # karama-bot
 
-## Taraq lobby (random order)
+## Taraq Ludo
 
-Type `?taraq` or the short form `?trq` to open a lobby (or `?trq 8` to limit it to 8 players). You join it automatically as the host.
+Type `?taraq` or `?trq` to open a lobby (or `?taraq 8` to limit it to 8 players). The host joins automatically. When the host shuffles the players, the first player in the new order presses **Start Game**.
 
 | Button | Who | What it does |
 | --- | --- | --- |
 | ✅ Join | Anyone | Join the lobby |
 | 🚪 Leave | Players | Leave the lobby |
-| 🎲 Start | Host | Shuffles all players and posts the final order, 1st to last (needs at least 2 players) |
+| 🎲 Start | Host | Shuffles players, then opens the Ludo board (needs at least 2 players) |
 | ✖️ Cancel | Host | Closes the lobby |
 
-Members with **Manage Messages** can also start or cancel any lobby. Lobbies close by themselves after
-60 minutes, and a bot restart ends any open lobby.
+After the shuffle, the first player starts the match. Players take turns choosing one of the four dice. A roll of 1–4 passes the turn; 5 is worth 5 points and 6 is worth 10 points. On a 5 or 6, the player can keep the points, jail opponents (one on a 5, up to ten on a 6), remove that many points from an opponent, or open a player jailed with the same die face. Jailed players skip turns. The last player who is not jailed wins, and the board shows the final score dashboard.
+
+The game board uses the dice faces and background from the `ludo/` folder. Lobbies close after 60 minutes. Active matches are kept in memory and end if the bot restarts.
 
 ## Voice channel (24/7)
 
