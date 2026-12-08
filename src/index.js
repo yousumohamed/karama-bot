@@ -1,4 +1,4 @@
-import { Client, Events, GatewayIntentBits, MessageFlags, Partials } from 'discord.js';
+import { ActivityType, Client, Events, GatewayIntentBits, MessageFlags, Partials } from 'discord.js';
 import { commandList, commands } from './commands/index.js';
 import { MONGODB_URI, PREFIX, TOKEN } from './config.js';
 import { startHealthServer } from './health.js';
@@ -55,7 +55,10 @@ client.commandList = commandList;
 
 client.once(Events.ClientReady, async (c) => {
   console.log(`✅ Logged in as ${c.user.tag} — prefix "${PREFIX}" — ${c.guilds.cache.size} server(s)`);
-  c.user.setActivity(`${PREFIX}help`);
+  c.user.setActivity('Josebot0 on Twitch', {
+    type: ActivityType.Streaming,
+    url: 'https://www.twitch.tv/josebot0',
+  });
   rejoinAll(c);
   await cacheAllInvites(c);
   startStatusUpdater(c);
